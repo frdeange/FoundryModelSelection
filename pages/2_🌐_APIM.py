@@ -6,8 +6,8 @@ import os
 import streamlit as st
 from dotenv import load_dotenv
 
-from lib.apim import AVAILABLE_MODELS, build_preview, chat_completion
-from lib.ui import brand_header, render_chat_history, render_metadata
+from src.apim import AVAILABLE_MODELS, build_preview, chat_completion
+from src.ui import brand_header, render_chat_history, render_metadata
 
 load_dotenv()
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dotenv import load_dotenv
 import streamlit as st
 
-from lib.ui import brand_header
+from src.ui import brand_header
 
 load_dotenv()
 
