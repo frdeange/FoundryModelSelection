@@ -19,7 +19,9 @@ project_client = AIProjectClient(
     endpoint=PROJECT_ENDPOINT,
     credential=DefaultAzureCredential(),
 )
-
+# you can reuse the same client to call different deployments on the fly; no need to create a new client for each deployment and you
+# can change the model at runtime based on the query or your app logic. Here we call a more complex model, but you can switch to a simpler one by changing the `model` parameter.
+# In this case you see I have choosen to always call the `model-router` deployment, which dynamically routes the request to different models itself based on the query and other factors 
 with project_client.get_openai_client() as openai_client:
     response = openai_client.responses.create(
         model=ROUTER_DEPLOYMENT,
