@@ -3,10 +3,11 @@
     =====================================================================
     Same pattern as /smartai, plus:
       - Subscription required = ON
-      - Two subscriptions created on this API with these EXACT display names
-        (we read context.Subscription.Name below):
-            · darktrace-full      → may use any model
-            · darktrace-limited   → may ONLY use gpt-4.1-mini
+      - Two subscriptions created on this API. The tier is resolved by
+        substring match (case-insensitive) against both context.Subscription.Id
+        and context.Subscription.Name, so any of these names work:
+            · "*full*"     (e.g. sub-full, darktrace-full)    → may use any model
+            · "*limited*"  (e.g. sub-limited, darktrace-limited) → may ONLY use gpt-4.1-mini
 
     Client sends:
         POST {APIM}/paysmartai/chat/completions
@@ -17,13 +18,24 @@
     <inbound>
         <base />
 
-        <!-- 1) Capture body as string + extract model + tier -->
+        <!-- 1) Capture body as string + extract model + tier identifiers.
+             NOTE: APIM exposes BOTH the subscription Id (URL-friendly name) and the
+             Display name. To avoid surprises we read both and match against either,
+             case-insensitively. -->
         <set-variable name="requestBody" value="@(context.Request.Body.As&lt;string&gt;(preserveContent: true))" />
         <set-variable name="deployment-name" value="@{
             var body = Newtonsoft.Json.Linq.JObject.Parse((string)context.Variables[&quot;requestBody&quot;]);
             return (string)(body[&quot;model&quot;] ?? &quot;&quot;);
         }" />
-        <set-variable name="tier" value="@(context.Subscription?.Name ?? &quot;&quot;)" />
+        <set-variable name="subId" value="@(context.Subscription?.Id ?? &quot;&quot;)" />
+        <set-variable name="subName" value="@(context.Subscription?.Name ?? &quot;&quot;)" />
+        <set-variable name="tier" value="@{
+            var id   = ((string)context.Variables[&quot;subId&quot;]).ToLowerInvariant();
+            var name = ((string)context.Variables[&quot;subName&quot;]).ToLowerInvariant();
+            if (id.Contains(&quot;limited&quot;) || name.Contains(&quot;limited&quot;)) { return &quot;LIMITED&quot;; }
+            if (id.Contains(&quot;full&quot;)    || name.Contains(&quot;full&quot;))    { return &quot;FULL&quot;; }
+            return &quot;UNKNOWN&quot;;
+        }" />
 
         <choose>
             <when condition="@(string.IsNullOrEmpty((string)context.Variables[&quot;deployment-name&quot;]))">
@@ -37,9 +49,9 @@
             </when>
         </choose>
 
-        <!-- 2) Tier enforcement: "darktrace-limited" only allowed to use gpt-4.1-mini -->
+        <!-- 2) Tier enforcement: LIMITED is only allowed to use gpt-4.1-mini -->
         <choose>
-            <when condition="@((string)context.Variables[&quot;tier&quot;] == &quot;darktrace-limited&quot; &amp;&amp; (string)context.Variables[&quot;deployment-name&quot;] != &quot;gpt-4.1-mini&quot;)">
+            <when condition="@((string)context.Variables[&quot;tier&quot;] == &quot;LIMITED&quot; &amp;&amp; (string)context.Variables[&quot;deployment-name&quot;] != &quot;gpt-4.1-mini&quot;)">
                 <return-response>
                     <set-status code="403" reason="Forbidden" />
                     <set-header name="Content-Type" exists-action="override">
@@ -50,7 +62,9 @@
                             new Newtonsoft.Json.Linq.JProperty("error", new Newtonsoft.Json.Linq.JObject(
                                 new Newtonsoft.Json.Linq.JProperty("code", "model_not_allowed_for_tier"),
                                 new Newtonsoft.Json.Linq.JProperty("message", "Your subscription tier (LIMITED) is only allowed to use 'gpt-4.1-mini'. Requested model: '" + (string)context.Variables["deployment-name"] + "'."),
-                                new Newtonsoft.Json.Linq.JProperty("tier", (string)context.Variables["tier"])
+                                new Newtonsoft.Json.Linq.JProperty("tier", (string)context.Variables["tier"]),
+                                new Newtonsoft.Json.Linq.JProperty("subscriptionId", (string)context.Variables["subId"]),
+                                new Newtonsoft.Json.Linq.JProperty("subscriptionName", (string)context.Variables["subName"])
                             ))
                         ).ToString();
                     }</set-body>
@@ -85,6 +99,12 @@
         </set-header>
         <set-header name="x-apim-tier" exists-action="override">
             <value>@((string)context.Variables["tier"])</value>
+        </set-header>
+        <set-header name="x-apim-sub-id" exists-action="override">
+            <value>@((string)context.Variables["subId"])</value>
+        </set-header>
+        <set-header name="x-apim-sub-name" exists-action="override">
+            <value>@((string)context.Variables["subName"])</value>
         </set-header>
         <set-header name="x-apim-api" exists-action="override">
             <value>paysmartai</value>
