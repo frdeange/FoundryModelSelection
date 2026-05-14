@@ -1,0 +1,76 @@
+<!--
+    APIM policy · API "smartai" (no subscription required)
+    =======================================================
+    Client uses the standard OpenAI/Foundry SDK pattern:
+        POST {APIM}/smartai/chat/completions
+        body: { "model": "<deployment-name>", "messages": [...] }
+
+    APIM:
+      - Reads `model` from the JSON body.
+      - Rewrites the URI to the Azure-OpenAI deployment path expected by Foundry.
+      - Authenticates to Foundry with its System-Assigned Managed Identity.
+
+    Subscription required: OFF.
+
+    Required RBAC on Foundry for the APIM MI:
+      - "Azure AI User"  (or "Cognitive Services OpenAI User")
+-->
+<policies>
+    <inbound>
+        <base />
+
+        <!-- 1) Capture body as string, then extract `model` -->
+        <set-variable name="requestBody" value="@(context.Request.Body.As&lt;string&gt;(preserveContent: true))" />
+        <set-variable name="deployment-name" value="@{
+            var body = Newtonsoft.Json.Linq.JObject.Parse((string)context.Variables[&quot;requestBody&quot;]);
+            return (string)(body[&quot;model&quot;] ?? &quot;&quot;);
+        }" />
+
+        <choose>
+            <when condition="@(string.IsNullOrEmpty((string)context.Variables[&quot;deployment-name&quot;]))">
+                <return-response>
+                    <set-status code="400" reason="Bad Request" />
+                    <set-header name="Content-Type" exists-action="override">
+                        <value>application/json</value>
+                    </set-header>
+                    <set-body>{ "error": { "code": "missing_model", "message": "Field 'model' is required in the request body." } }</set-body>
+                </return-response>
+            </when>
+        </choose>
+
+        <!-- 2) Backend -->
+        <set-backend-service base-url="https://darktrace-foundry.cognitiveservices.azure.com" />
+
+        <!-- 3) Rewrite to the Azure-OpenAI deployment path Foundry expects -->
+        <set-variable name="rewritePath" value="@{
+            return &quot;/openai/deployments/&quot; + (string)context.Variables[&quot;deployment-name&quot;] + &quot;/chat/completions?api-version=2024-10-21&quot;;
+        }" />
+        <rewrite-uri template="@((string)context.Variables[&quot;rewritePath&quot;])" />
+
+        <!-- 4) Auth with APIM's Managed Identity -->
+        <set-header name="Authorization" exists-action="delete" />
+        <set-header name="api-key" exists-action="delete" />
+        <authentication-managed-identity resource="https://cognitiveservices.azure.com" />
+
+        <!-- 5) Make sure any client-supplied sub-key never leaks to the backend -->
+        <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
+    </inbound>
+
+    <backend>
+        <base />
+    </backend>
+
+    <outbound>
+        <base />
+        <set-header name="x-apim-deployment" exists-action="override">
+            <value>@((string)context.Variables["deployment-name"])</value>
+        </set-header>
+        <set-header name="x-apim-api" exists-action="override">
+            <value>smartai</value>
+        </set-header>
+    </outbound>
+
+    <on-error>
+        <base />
+    </on-error>
+</policies>

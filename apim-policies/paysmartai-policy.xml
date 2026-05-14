@@ -1,0 +1,97 @@
+<!--
+    APIM policy · API "paysmartai" (subscription required + tier control)
+    =====================================================================
+    Same pattern as /smartai, plus:
+      - Subscription required = ON
+      - Two subscriptions created on this API with these EXACT display names
+        (we read context.Subscription.Name below):
+            · darktrace-full      → may use any model
+            · darktrace-limited   → may ONLY use gpt-4.1-mini
+
+    Client sends:
+        POST {APIM}/paysmartai/chat/completions
+        Header: Ocp-Apim-Subscription-Key: <key>
+        body:   { "model": "<deployment>", "messages": [...] }
+-->
+<policies>
+    <inbound>
+        <base />
+
+        <!-- 1) Capture body as string + extract model + tier -->
+        <set-variable name="requestBody" value="@(context.Request.Body.As&lt;string&gt;(preserveContent: true))" />
+        <set-variable name="deployment-name" value="@{
+            var body = Newtonsoft.Json.Linq.JObject.Parse((string)context.Variables[&quot;requestBody&quot;]);
+            return (string)(body[&quot;model&quot;] ?? &quot;&quot;);
+        }" />
+        <set-variable name="tier" value="@(context.Subscription?.Name ?? &quot;&quot;)" />
+
+        <choose>
+            <when condition="@(string.IsNullOrEmpty((string)context.Variables[&quot;deployment-name&quot;]))">
+                <return-response>
+                    <set-status code="400" reason="Bad Request" />
+                    <set-header name="Content-Type" exists-action="override">
+                        <value>application/json</value>
+                    </set-header>
+                    <set-body>{ "error": { "code": "missing_model", "message": "Field 'model' is required in the request body." } }</set-body>
+                </return-response>
+            </when>
+        </choose>
+
+        <!-- 2) Tier enforcement: "darktrace-limited" only allowed to use gpt-4.1-mini -->
+        <choose>
+            <when condition="@((string)context.Variables[&quot;tier&quot;] == &quot;darktrace-limited&quot; &amp;&amp; (string)context.Variables[&quot;deployment-name&quot;] != &quot;gpt-4.1-mini&quot;)">
+                <return-response>
+                    <set-status code="403" reason="Forbidden" />
+                    <set-header name="Content-Type" exists-action="override">
+                        <value>application/json</value>
+                    </set-header>
+                    <set-body>@{
+                        return new Newtonsoft.Json.Linq.JObject(
+                            new Newtonsoft.Json.Linq.JProperty("error", new Newtonsoft.Json.Linq.JObject(
+                                new Newtonsoft.Json.Linq.JProperty("code", "model_not_allowed_for_tier"),
+                                new Newtonsoft.Json.Linq.JProperty("message", "Your subscription tier (LIMITED) is only allowed to use 'gpt-4.1-mini'. Requested model: '" + (string)context.Variables["deployment-name"] + "'."),
+                                new Newtonsoft.Json.Linq.JProperty("tier", (string)context.Variables["tier"])
+                            ))
+                        ).ToString();
+                    }</set-body>
+                </return-response>
+            </when>
+        </choose>
+
+        <!-- 3) Backend + URI rewrite -->
+        <set-backend-service base-url="https://darktrace-foundry.cognitiveservices.azure.com" />
+        <set-variable name="rewritePath" value="@{
+            return &quot;/openai/deployments/&quot; + (string)context.Variables[&quot;deployment-name&quot;] + &quot;/chat/completions?api-version=2024-10-21&quot;;
+        }" />
+        <rewrite-uri template="@((string)context.Variables[&quot;rewritePath&quot;])" />
+
+        <!-- 4) Auth with APIM's Managed Identity -->
+        <set-header name="Authorization" exists-action="delete" />
+        <set-header name="api-key" exists-action="delete" />
+        <authentication-managed-identity resource="https://cognitiveservices.azure.com" />
+
+        <!-- 5) Strip subscription key before forwarding -->
+        <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
+    </inbound>
+
+    <backend>
+        <base />
+    </backend>
+
+    <outbound>
+        <base />
+        <set-header name="x-apim-deployment" exists-action="override">
+            <value>@((string)context.Variables["deployment-name"])</value>
+        </set-header>
+        <set-header name="x-apim-tier" exists-action="override">
+            <value>@((string)context.Variables["tier"])</value>
+        </set-header>
+        <set-header name="x-apim-api" exists-action="override">
+            <value>paysmartai</value>
+        </set-header>
+    </outbound>
+
+    <on-error>
+        <base />
+    </on-error>
+</policies>
