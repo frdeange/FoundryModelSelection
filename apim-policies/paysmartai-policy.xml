@@ -6,8 +6,8 @@
       - Two subscriptions created on this API. The tier is resolved by
         substring match (case-insensitive) against both context.Subscription.Id
         and context.Subscription.Name, so any of these names work:
-            · "*full*"     (e.g. sub-full, darktrace-full)    → may use any model
-            · "*limited*"  (e.g. sub-limited, darktrace-limited) → may ONLY use gpt-4.1-mini
+            · "*full*"     (e.g. sub-full, demo-full)    → may use any model
+            · "*limited*"  (e.g. sub-limited, demo-limited) → may ONLY use gpt-4.1-mini
 
     Client sends:
         POST {APIM}/paysmartai/chat/completions
@@ -73,7 +73,7 @@
         </choose>
 
         <!-- 3) Backend + URI rewrite -->
-        <set-backend-service base-url="https://darktrace-foundry.cognitiveservices.azure.com" />
+        <set-backend-service base-url="https://demo-foundry.cognitiveservices.azure.com" />
         <set-variable name="rewritePath" value="@{
             return &quot;/openai/deployments/&quot; + (string)context.Variables[&quot;deployment-name&quot;] + &quot;/chat/completions?api-version=2024-10-21&quot;;
         }" />

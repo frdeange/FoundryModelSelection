@@ -9,14 +9,14 @@ from src.ui import brand_header
 load_dotenv()
 
 st.set_page_config(
-    page_title="Darktrace · Azure AI Demos",
+    page_title="Foundry Model Selection · Azure AI Demos",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 brand_header(
-    "Darktrace · Azure AI Demos",
+    "Foundry Model Selection · Azure AI Demos",
     "Three scenarios showcasing Foundry Model Router and Azure API Management",
 )
 

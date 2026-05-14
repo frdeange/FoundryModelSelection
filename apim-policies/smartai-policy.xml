@@ -39,7 +39,7 @@
         </choose>
 
         <!-- 2) Backend -->
-        <set-backend-service base-url="https://darktrace-foundry.cognitiveservices.azure.com" />
+        <set-backend-service base-url="https://demo-foundry.cognitiveservices.azure.com" />
 
         <!-- 3) Rewrite to the Azure-OpenAI deployment path Foundry expects -->
         <set-variable name="rewritePath" value="@{

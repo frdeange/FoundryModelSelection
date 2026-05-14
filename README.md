@@ -1,8 +1,8 @@
-# 🛡️ Darktrace · Azure AI Demos
+# 🛡️ Foundry Model Selection · Azure AI Demos
 
-> Demo app for the **Darktrace** client. Showcases **three different ways** of consuming Azure AI models, from the bare-minimum SDK call to a fully governed gateway with per-tier policies.
+> Demo app showcasing **three different ways** of consuming Azure AI models, from the bare-minimum SDK call to a fully governed gateway with per-tier policies.
 >
-> Multi-page **Streamlit** UI with a dark theme inspired by darktrace.com 💠.
+> Multi-page **Streamlit** UI with a dark, tech-inspired theme 💠.
 
 ---
 
@@ -171,16 +171,16 @@ For each API:
 
 1. APIM → **Subscriptions** → **+ Add subscription**.
 2. Create two, scoped to the *Smart AI (paid)* API, with these exact **Names** (which become the Subscription Id):
-   - 🟢 `darktrace-full`
-   - 🔒 `darktrace-limited`
+   - 🟢 `demo-full`
+   - 🔒 `demo-limited`
 3. Copy each **Primary key** into `.env`:
    ```env
-   APIM_SUB_KEY_FULL=<primary key of darktrace-full>
-   APIM_SUB_KEY_LIMITED=<primary key of darktrace-limited>
+   APIM_SUB_KEY_FULL=<primary key of demo-full>
+   APIM_SUB_KEY_LIMITED=<primary key of demo-limited>
    ```
 
 > ⚠️ If you name the subscriptions differently, edit `paysmartai-policy.xml` and replace the
-> literals `"darktrace-full"` / `"darktrace-limited"` with your actual Subscription Ids.
+> literals `"*full*"` / `"*limited*"` matchers with your actual Subscription Ids.
 
 ### 🧯 Smoke test from the APIM portal
 

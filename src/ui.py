@@ -1,10 +1,10 @@
-"""Shared UI components (Darktrace-inspired styling)."""
+"""Shared UI components (brand styling)."""
 from __future__ import annotations
 
 import streamlit as st
 
-DARKTRACE_PRIMARY = "#00B4D8"   # cyan tech accent
-DARKTRACE_ACCENT = "#FF3DA5"    # magenta highlight
+BRAND_PRIMARY = "#00B4D8"   # cyan tech accent
+BRAND_ACCENT = "#FF3DA5"    # magenta highlight
 BG_DARK = "#0B0F14"
 PANEL = "#11171F"
 TEXT_DIM = "#8A95A5"
@@ -22,7 +22,7 @@ def inject_css() -> None:
         }}
         .dt-brand .logo {{
             width: 32px; height: 32px; border-radius: 6px;
-            background: linear-gradient(135deg, {DARKTRACE_PRIMARY}, {DARKTRACE_ACCENT});
+            background: linear-gradient(135deg, {BRAND_PRIMARY}, {BRAND_ACCENT});
             display: inline-block;
         }}
         .dt-brand h1 {{ margin: 0; font-size: 1.4rem; letter-spacing: .5px; }}
@@ -41,11 +41,11 @@ def inject_css() -> None:
         .dt-meta .v {{ color: #E6EDF3; font-weight: 600; }}
         .dt-pill {{
             display: inline-block; padding: 2px 8px; border-radius: 999px;
-            background: rgba(0,180,216,.12); color: {DARKTRACE_PRIMARY};
+            background: rgba(0,180,216,.12); color: {BRAND_PRIMARY};
             font-size: .75rem; font-weight: 600; letter-spacing: .3px;
         }}
-        .dt-pill.warn {{ background: rgba(255,61,165,.12); color: {DARKTRACE_ACCENT}; }}
-        code {{ color: {DARKTRACE_PRIMARY} !important; }}
+        .dt-pill.warn {{ background: rgba(255,61,165,.12); color: {BRAND_ACCENT}; }}
+        code {{ color: {BRAND_PRIMARY} !important; }}
         </style>
         """,
         unsafe_allow_html=True,
